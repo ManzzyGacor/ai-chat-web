@@ -217,14 +217,23 @@ document.getElementById("form").addEventListener("submit", async e => {
   const typing = addMsg("AI lagi mikir...", "ai typing");
 
   try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ prompt, sessionId })
-    });
-    const data = await res.json().catch(() => null);
+    // Coba proxy same-origin dulu (Vercel), fallback langsung ke API
+    let res = null, data = null;
+    for (const url of ["/api/chat", API_URL]) {
+      try {
+        res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt, sessionId })
+        });
+        data = await res.json().catch(() => null);
+        if (data) break;
+      } catch { /* lanjut ke jalur berikutnya */ }
+    }
     typing.remove();
-    if (!res.ok || !data || data.status === false) {
+    if (!data) {
+      addMsg("Gagal konek ke API. Kalau buka dari GitHub Pages memang diblokir CORS — pakai link Vercel-nya.", "error");
+    } else if (!res.ok || data.status === false) {
       addMsg("Gagal: " + ((data && (data.message || data.error)) || ("HTTP " + res.status)), "error");
     } else {
       let reply = data.result || data.response || data.message || JSON.stringify(data);
